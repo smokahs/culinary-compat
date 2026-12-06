@@ -266,6 +266,8 @@ public class StationBlockEntity extends BalmBlockEntity implements IStorageProvi
 		if (registeredGrid == grid) {
 			return;
 		}
+		// Culinary Compat fix: the link changed, so the cached kitchen provider list is no longer trusted.
+		kitchenStorage.invalidate();
 		if (registeredGrid != null) {
 			try {
 				registeredGrid.getStorageService().removeGlobalStorageProvider(this);
@@ -286,6 +288,7 @@ public class StationBlockEntity extends BalmBlockEntity implements IStorageProvi
 
 	@Override
 	public void setRemoved() {
+		kitchenStorage.invalidate();
 		if (registeredGrid != null) {
 			try {
 				registeredGrid.getStorageService().removeGlobalStorageProvider(this);

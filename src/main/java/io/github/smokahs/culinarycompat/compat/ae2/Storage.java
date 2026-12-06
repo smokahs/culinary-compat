@@ -59,12 +59,42 @@ public class Storage implements MEStorage {
 		}
 	}
 
+	// Culinary Compat fix: cached provider list for read-only queries. AE2 enumerates the whole network
+	// (getAvailableStacks) far more often than the kitchen changes, and each enumeration used to rebuild
+	// the entire CFB multiblock via KitchenMultiBlock.buildFromLocation(). Mutating paths (extract/insert)
+	// deliberately keep using the fresh list.
+	private static final int PROVIDER_CACHE_TICKS = 20;
+	private List<IKitchenItemProvider> cachedProviders;
+	private long cachedProvidersTick = Long.MIN_VALUE;
+	private Level cachedProvidersLevel;
+
+	private List<IKitchenItemProvider> providersForRead() {
+		Level level = station.getLevel();
+		if (!(level instanceof ServerLevel)) {
+			return Collections.emptyList();
+		}
+		long now = level.getGameTime();
+		if (cachedProviders == null || cachedProvidersLevel != level
+				|| now < cachedProvidersTick || now - cachedProvidersTick >= PROVIDER_CACHE_TICKS) {
+			cachedProviders = List.copyOf(resolveProviders());
+			cachedProvidersTick = now;
+			cachedProvidersLevel = level;
+		}
+		return cachedProviders;
+	}
+
+	/** Drops the cached provider list: re-link, removal, or (via the TTL) a changed kitchen. */
+	public void invalidate() {
+		cachedProviders = null;
+		cachedProvidersLevel = null;
+	}
+
 	@Override
 	public void getAvailableStacks(KeyCounter out) {
 		if (!station.getMode().allowsCFBToAE()) {
 			return;
 		}
-		for (IKitchenItemProvider p : resolveProviders()) {
+		for (IKitchenItemProvider p : providersForRead()) {
 			if (p instanceof ItemProvider) {
 				continue;
 			}
